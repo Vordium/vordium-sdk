@@ -71,6 +71,36 @@ def resolve(api_key: Optional[Any] = None) -> Optional[ApiKey]:
     return ApiKey(env) if env and env.strip() else None
 
 
+# the only hosts a key is ever sent to (https only): the networks' own gateways
+GATEWAY_HOSTS = frozenset({"rpc.vordium.com", "rpc-testnet.vordium.com"})
+MIN_WEB3 = (7, 15)          # web3 below 7.15 keeps a provider's session per thread only: a read from another thread
+                            # would go out without the key and follow redirects
+
+
+def for_rpc(rpc_url: str, key: Optional["ApiKey"], explicit: bool) -> Optional["ApiKey"]:
+    """The key to use for ``rpc_url``: only an https official gateway gets one. Another host: an explicit key is refused,
+    the environment's key is ignored (reads stay keyless, as before)."""
+    from urllib.parse import urlsplit
+    if key is None:
+        return None
+    u = urlsplit(rpc_url)
+    if u.scheme == "https" and (u.hostname or "") in GATEWAY_HOSTS and u.port in (None, 443):
+        return key
+    if explicit:
+        raise ApiKeyError("An API key is sent only to the Vordium gateways over https (rpc.vordium.com, "
+                          "rpc-testnet.vordium.com); this client reads another address.")
+    return None
+
+
+def web3_ok() -> bool:
+    try:
+        import web3
+        v = tuple(int(x) for x in web3.__version__.split(".")[:2])
+    except (ImportError, ValueError, AttributeError):
+        return False
+    return v >= MIN_WEB3
+
+
 def keyed_url(rpc_url: str) -> str:
     """The keyed JSON-RPC address for a node's JSON-RPC root: ``<root>/v2`` (the key goes in the header, not the URL)."""
     return rpc_url.rstrip("/") + "/v2"

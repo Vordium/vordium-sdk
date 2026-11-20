@@ -10,9 +10,11 @@ class Chain:
     :class:`~vordium.apikey.NotAllowed`. Without a key nothing changes."""
 
     def __init__(self, api_key=None):
-        from .apikey import resolve
+        from .apikey import ApiKeyError, for_rpc, resolve, web3_ok
         self._net = get_network()  # resolve_network() at client init
-        self._key = resolve(api_key)
+        self._key = for_rpc(self._net.rpc_url, resolve(api_key), explicit=api_key is not None)
+        if self._key is not None and not web3_ok():
+            raise ApiKeyError("Keyed reads need web3 7.15 or later (pip install -U web3); without the key, reads work as before.")
         self._w3 = Web3(_http.web3_provider(self._net.rpc_url, self._key))
 
     @property

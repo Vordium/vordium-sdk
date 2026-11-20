@@ -137,9 +137,33 @@ def test_chain_reports_without_the_key(monkeypatch, gw):
     monkeypatch.delenv(apikey.ENV, raising=False)
     c = chain_mod.Chain()
     assert c.api_key == "not set" and c.block_number == 42 and seen[-1][0] == "/"
-    c = chain_mod.Chain(api_key=KEY)
-    assert c.api_key == f"set (vrd_…{KEY[-4:]})" and c.block_number == 42 and seen[-1][0] == "/v2"
-    assert KEY not in repr(c)
+    with pytest.raises(ApiKeyError) as e:                 # a key is never sent to a host that is not the gateway
+        chain_mod.Chain(api_key=KEY)
+    assert KEY not in str(e.value)
+    monkeypatch.setenv(apikey.ENV, KEY)                   # the environment's key is ignored there: keyless as before
+    c = chain_mod.Chain()
+    assert c.api_key == "not set" and c.block_number == 42 and seen[-1][0] == "/" and seen[-1][1] is None
+
+
+@pytest.mark.parametrize("url,ok", [("https://rpc.vordium.com", True), ("https://rpc-testnet.vordium.com/", True),
+                                    ("http://rpc.vordium.com", False), ("https://rpc.vordium.com:8443", False),
+                                    ("https://rpc.vordium.com.evil.example", False), ("https://evil.example", False)])
+def test_key_only_for_https_gateways(url, ok):
+    assert (apikey.for_rpc(url, ApiKey(KEY), False) is not None) == ok
+    if not ok:
+        with pytest.raises(ApiKeyError):
+            apikey.for_rpc(url, ApiKey(KEY), True)
+
+
+def test_keyed_reads_from_another_thread_still_carry_the_key(gw):
+    url, seen, _ = gw
+    w3 = Web3(_http.web3_provider(url, ApiKey(KEY)))
+    out = []
+    t = threading.Thread(target=lambda: out.append(w3.eth.block_number)); t.start(); t.join()
+    assert out == [42] and seen[-1][:2] == ("/v2", f"Bearer {KEY}")
+    k2 = "vrd_" + "B" * 32
+    Web3(_http.web3_provider(url, ApiKey(k2))).eth.block_number
+    assert seen[-1][1] == f"Bearer {k2}"                  # a second key is not served from the first one's session
 
 
 def test_redirect_on_keyed_read_is_refused_and_key_not_resent():
