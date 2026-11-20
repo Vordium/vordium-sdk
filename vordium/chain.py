@@ -5,9 +5,20 @@ from .network import get_network
 
 
 class Chain:
-    def __init__(self):
+    """EVM JSON-RPC reads. ``api_key`` (or ``VORDIUM_API_KEY``): reads go to ``<rpc>/v2`` with the key as a Bearer header;
+    a refusal raises :class:`~vordium.apikey.RateLimited`, :class:`~vordium.apikey.InvalidApiKey` or
+    :class:`~vordium.apikey.NotAllowed`. Without a key nothing changes."""
+
+    def __init__(self, api_key=None):
+        from .apikey import resolve
         self._net = get_network()  # resolve_network() at client init
-        self._w3 = Web3(_http.web3_provider(self._net.rpc_url))
+        self._key = resolve(api_key)
+        self._w3 = Web3(_http.web3_provider(self._net.rpc_url, self._key))
+
+    @property
+    def api_key(self) -> str:
+        """``"set (vrd_…<last 4>)"`` or ``"not set"`` — never the key."""
+        return f"set ({self._key.hint})" if self._key else "not set"
 
     @property
     def connected(self) -> bool:

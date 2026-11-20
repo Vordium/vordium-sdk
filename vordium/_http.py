@@ -100,7 +100,33 @@ def post(url: str, *, json: Any = None, timeout: float, headers: Optional[Dict[s
     return session().post(url, json=json, timeout=timeout, headers=headers)
 
 
-def web3_provider(url: str):
-    """A Web3 HTTP provider that never follows a redirect: a 3xx raises :class:`RedirectRefused` with a plain sentence."""
+class _KeyedSession(_NoRedirectSession):
+    """A no-redirect Session for keyed reads: adds ``Authorization: Bearer <key>`` (never a URL part) and turns the
+    gateway's refusals into typed errors (:mod:`vordium.apikey`)."""
+
+    def __init__(self, key):
+        super().__init__()
+        self._key = key
+
+    def request(self, method, url, *args, **kwargs):
+        from .apikey import gateway_error
+        headers = dict(kwargs.pop("headers", None) or {})
+        headers["Authorization"] = self._key.bearer()
+        r = super().request(method, url, *args, headers=headers, **kwargs)
+        e = gateway_error(r.status_code, r.content, r.headers.get("Retry-After"))
+        if e is not None:
+            raise e
+        return r
+
+    def __repr__(self):
+        return f"<keyed session {self._key.hint}>"
+
+
+def web3_provider(url: str, api_key=None):
+    """A Web3 HTTP provider that never follows a redirect: a 3xx raises :class:`RedirectRefused` with a plain sentence.
+    With an :class:`~vordium.apikey.ApiKey` it reads ``<url>/v2`` and sends the key as a Bearer header only."""
     from web3 import Web3
-    return Web3.HTTPProvider(url, request_kwargs={"allow_redirects": False}, session=_NoRedirectSession())
+    if api_key is None:
+        return Web3.HTTPProvider(url, request_kwargs={"allow_redirects": False}, session=_NoRedirectSession())
+    from .apikey import keyed_url
+    return Web3.HTTPProvider(keyed_url(url), request_kwargs={"allow_redirects": False}, session=_KeyedSession(api_key))
