@@ -12,7 +12,7 @@ KEY_HELP = ("key file written by 'vordium init' (mode 0600); without it the key 
 BANNER = """
 ==========================================
          VORDIUM AGENT TERMINAL
-        The AI Layer for Crypto
+    The Layer 1 for Autonomous Finance
            docs.vordium.com
 ==========================================
 """
@@ -21,7 +21,7 @@ BANNER = """
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog='vordium',
-        description='Vordium Agent CLI - The AI Layer'
+        description='Vordium Agent CLI - The Layer 1 for Autonomous Finance'
     )
     subparsers = parser.add_subparsers(dest='command')
 

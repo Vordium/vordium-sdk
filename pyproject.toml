@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vordium"
 dynamic = ["version"]
-description = "Python SDK for AI agents on Vordium Chain — The AI Layer"
+description = "Python SDK for AI agents on Vordium Chain, the Layer 1 for Autonomous Finance."
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "MIT" }

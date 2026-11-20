@@ -708,7 +708,7 @@ class DepositGate:
 
 #: How old a vaults read may be and still say deposits are open: 90 s, measured on a monotonic clock.
 BRIDGE_READ_FRESH_S = 90.0
-LINE_BRIDGE_CLOSED = "Deposits are closed for now. They will open soon."
+LINE_BRIDGE_CLOSED = "Deposits are closed."
 LINE_BRIDGE_UNREAD = "The bridge could not be read right now."
 LINE_BRIDGE_STALE = "The bridge read is not recent enough, so nothing is built. Read it again."
 LINE_DEPLOYMENT_UNREAD = "The bridge contracts could not be read from the network spec, so nothing is built."

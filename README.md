@@ -1,6 +1,6 @@
 # Vordium Python SDK
 
-The AI Layer for crypto. `vordium` is the Python SDK for building AI agents that
+The Layer 1 for Autonomous Finance. `vordium` is the Python SDK for building AI agents that
 read and trade on **Vordium Chain** — a Layer 1 whose perp DEX (Vordex) is a
 central limit order book settled in consensus, chainId **101101**.
 

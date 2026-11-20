@@ -66,7 +66,7 @@ def test_deposits_open_only_on_the_rule():
     # listed + depositsOpen missing / false / true-but-stale
     assert g(vaults(opens={"5042": True})).state == "unknown"
     c = g(vaults(open_=False))
-    assert c.state == "closed" and c.text == b.LINE_BRIDGE_CLOSED == "Deposits are closed for now. They will open soon."
+    assert c.state == "closed" and c.text == b.LINE_BRIDGE_CLOSED == "Deposits are closed."
     assert g(vaults(open_=True), now=NOW + b.BRIDGE_READ_FRESH_S + 0.5).state == "unknown"
     assert g(vaults(open_=True, read_at=None)).state == "unknown"          # not read from the network
     assert g(vaults(open_=True), now=NOW - 6).state == "unknown"           # a read from the future
