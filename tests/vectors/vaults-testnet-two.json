@@ -1,0 +1,219 @@
+{
+ "active": true,
+ "as_of": {
+  "height": 352488039
+ },
+ "depositsOpen": {
+  "421614": true,
+  "5042002": false
+ },
+ "feeQuote": {
+  "appliesTo": [
+   "standard",
+   "fast",
+   "standard-forwarded",
+   "fast-forwarded"
+  ],
+  "examples": [
+   {
+    "amount_6dec": "12345678",
+    "forwardFeeHigh_6dec": "0",
+    "maxFee_6dec": "3000",
+    "minimumFee": "1.3",
+    "route": "fast"
+   },
+   {
+    "amount_6dec": "100000000",
+    "forwardFeeHigh_6dec": "200000",
+    "maxFee_6dec": "267000",
+    "minimumFee": "1.3",
+    "route": "fast-forwarded"
+   }
+  ],
+  "forwardParam": "forward=true",
+  "marginBps": 2500,
+  "maxFeeRule": "maxFee = roundUp(1000, ceil((protocolFee + forwardFee) * 125 / 100)); protocolFee = amount * minimumFee / 10000 (minimumFee in bps, from the quote row for the route's finality: fast 1000, standard 2000); forwardFee = forwardFee.high (forwarding routes only, else 0)",
+  "quoteUrl": "https://iris-api.circle.com/v2/burn/USDC/fees/{sourceDomain}/{destDomain}",
+  "roundUp6dec": "1000",
+  "rounding": "protocolFee is kept exact; one ceiling after the 125/100 margin; then up to a multiple of 1000 base units. The node does not recompute or round maxFee: it checks only that maxFee is below the payout.",
+  "showBeforeSigning": [
+   "amount leaving the balance",
+   "withdrawal fee",
+   "maxFee",
+   "minimum received = amount - withdrawal fee - maxFee",
+   "route and destination (chain and recipient)"
+  ],
+  "source": "circle",
+  "units": {
+   "amount": "USDC base units (6 decimals)",
+   "forwardFee.high": "USDC base units (forwarding routes only)",
+   "minimumFee": "basis points, a decimal number that may be fractional, from the quote row for the route's finality (fast 1000, standard 2000)"
+  }
+ },
+ "minimumDeposit6dec": {
+  "421614": "1000000",
+  "5042002": "1000000"
+ },
+ "retired": [],
+ "vaults": [
+  {
+   "address": "0x1111111111111111111111111111111111111111",
+   "binding": {
+    "confirmed": true,
+    "handler_vault": "0x1111111111111111111111111111111111111111",
+    "local_domain": 3,
+    "usdc": "0xb6835cd6a3488274d29bedb8e06d4774b52799d9"
+   },
+   "cctp_domain": 3,
+   "chain": "arbitrum-sepolia",
+   "chain_id": 421614,
+   "deposits": {
+    "cctp": {
+     "from_chain_ids": [
+      5042002
+     ],
+     "minimum_6dec": "1000000",
+     "open": false
+    },
+    "direct": {
+     "chain_id": 421614,
+     "minimum_6dec": "1000000",
+     "open": false
+    }
+   },
+   "evm_domains": [
+    26
+   ],
+   "handler": "0x2222222222222222222222222222222222222222",
+   "id": 1,
+   "open_to_all": false,
+   "open_to_all_read": "ok",
+   "own_addresses": [
+    "0x1111111111111111111111111111111111111111",
+    "0x2222222222222222222222222222222222222222",
+    "0x3333333333333333333333333333333333333333",
+    "0x617b9f65ac2562b261fcdb9ed36c65f942abbf2d"
+   ],
+   "read": "ok",
+   "runtime_sha256": {
+    "handler": "22ce002c903bc47181375a8bc5658111b9327a5ca6e6569122785f4abd8a32c4",
+    "vault": "b9b4ef3e5c9f242bda6708acc5c224689b05d26b918c003a1330d504a5fcb84e"
+   },
+   "set_rules": "0x3333333333333333333333333333333333333333",
+   "vordium_contracts": [
+    "0x000000000000000000000000617b9f65ac2562b261fcdb9ed36c65f942abbf2d"
+   ],
+   "withdrawals": {
+    "fee_6dec": "1000000",
+    "maximum_6dec": "10000000000",
+    "routes": [
+     {
+      "name": "local",
+      "open": true,
+      "route_kind": 0
+     },
+     {
+      "name": "standard",
+      "open": false,
+      "route_kind": 1
+     },
+     {
+      "name": "fast",
+      "open": false,
+      "route_kind": 2
+     },
+     {
+      "name": "standard-forwarded",
+      "open": false,
+      "route_kind": 3
+     },
+     {
+      "name": "fast-forwarded",
+      "open": false,
+      "route_kind": 4
+     }
+    ]
+   }
+  },
+  {
+   "address": "0x52460111936f2ff7c5a19ca207cc1a55e13b6310",
+   "binding": {
+    "confirmed": true,
+    "handler_vault": "0x52460111936f2ff7c5a19ca207cc1a55e13b6310",
+    "local_domain": 3,
+    "usdc": "0xb6835cd6a3488274d29bedb8e06d4774b52799d9"
+   },
+   "cctp_domain": 3,
+   "chain": "arbitrum-sepolia",
+   "chain_id": 421614,
+   "deposits": {
+    "cctp": {
+     "from_chain_ids": [
+      5042002
+     ],
+     "minimum_6dec": "1000000",
+     "open": false
+    },
+    "direct": {
+     "chain_id": 421614,
+     "minimum_6dec": "1000000",
+     "open": true
+    }
+   },
+   "evm_domains": [
+    26
+   ],
+   "handler": "0xff6286cd36b668487d53b7bdafed1f555c9ea974",
+   "id": 2,
+   "open_to_all": true,
+   "open_to_all_read": "ok",
+   "own_addresses": [
+    "0x52460111936f2ff7c5a19ca207cc1a55e13b6310",
+    "0xff6286cd36b668487d53b7bdafed1f555c9ea974",
+    "0x583cc49030ae7e24c0d8f705ce8cf792b8069c2b",
+    "0x617b9f65ac2562b261fcdb9ed36c65f942abbf2d"
+   ],
+   "read": "ok",
+   "runtime_sha256": {
+    "handler": "22ce002c903bc47181375a8bc5658111b9327a5ca6e6569122785f4abd8a32c4",
+    "vault": "b9b4ef3e5c9f242bda6708acc5c224689b05d26b918c003a1330d504a5fcb84e"
+   },
+   "set_rules": "0x583cc49030ae7e24c0d8f705ce8cf792b8069c2b",
+   "vordium_contracts": [
+    "0x000000000000000000000000617b9f65ac2562b261fcdb9ed36c65f942abbf2d"
+   ],
+   "withdrawals": {
+    "fee_6dec": "1000000",
+    "maximum_6dec": "10000000000",
+    "routes": [
+     {
+      "name": "local",
+      "open": true,
+      "route_kind": 0
+     },
+     {
+      "name": "standard",
+      "open": false,
+      "route_kind": 1
+     },
+     {
+      "name": "fast",
+      "open": false,
+      "route_kind": 2
+     },
+     {
+      "name": "standard-forwarded",
+      "open": false,
+      "route_kind": 3
+     },
+     {
+      "name": "fast-forwarded",
+      "open": false,
+      "route_kind": 4
+     }
+    ]
+   }
+  }
+ ],
+ "withdrawalFee6dec": "1000000"
+}

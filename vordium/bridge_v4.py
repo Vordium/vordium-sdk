@@ -435,6 +435,30 @@ class Vault:
     pub_own_addresses: Optional[Tuple[str, ...]] = None
     pub_vordium_contracts: Optional[Tuple[str, ...]] = None
     pub_evm_domains: Optional[Tuple[int, ...]] = None
+    #: The vault's own answer for each deposit route (True / False; None = not given).
+    direct_open: Optional[bool] = None
+    cctp_open: Optional[bool] = None
+
+
+#: (id, vault chain id, vault address) of each vault in use, per Vordium chain id; None = no list (the read alone decides).
+InUse = Optional[Tuple[Tuple[int, str, str], ...]]
+
+
+def vaults_in_use(chain_id: Any) -> InUse:
+    """The bridge vaults in use on the Vordium network with ``chain_id`` (vordium.live_vaults); None for another network."""
+    from .live_vaults import LIVE_VAULTS, NETWORK_CHAIN_IDS
+    for name, cid in NETWORK_CHAIN_IDS.items():
+        if cid == chain_id:
+            return LIVE_VAULTS.get(name)
+    return None
+
+
+def vault_in_use(vault_id: int, chain_id: str, address: str, in_use: InUse) -> bool:
+    """On a vault chain the list names, only a vault it names (id + address) is in use; any vault on another chain is."""
+    if in_use is None:
+        return True
+    here = [x for x in in_use if x[1] == str(chain_id)]
+    return not here or any(x[0] == vault_id and x[2] == str(address).lower() for x in here)
 
 
 @dataclass(frozen=True)
@@ -457,8 +481,9 @@ class VaultsRead:
         return dict(self.minimums).get(cid)
 
 
-def read_vaults(j: Any) -> VaultsRead:
-    """Reads the public vault list; anything not in the published shape is refused whole."""
+def read_vaults(j: Any, in_use: InUse = None) -> VaultsRead:
+    """Reads the public vault list; anything not in the published shape is refused whole. A vault the read marks retired,
+    and (with ``in_use``, see :func:`vaults_in_use`) a vault not in use, is left out of the list."""
     def no(e: str) -> VaultsRead:
         return VaultsRead(ok=False, error=e)
     if not isinstance(j, dict) or not isinstance(j.get("active"), bool) or not isinstance(j.get("vaults"), list):
@@ -493,13 +518,17 @@ def read_vaults(j: Any) -> VaultsRead:
         handler = v.get("handler")
         if handler is not None and not _is_addr(handler):
             return no(f"vault {vid}: handler is not an address")
+        if v.get("retired") is True or not vault_in_use(vid, str(cid), v["address"], in_use):
+            continue
         dep = v.get("deposits") if isinstance(v.get("deposits"), dict) else {}
         direct = cctp = None
+        direct_open = cctp_open = None
         if isinstance(dep.get("direct"), dict):
             c, m = _small(dep["direct"].get("chain_id")), units(dep["direct"].get("minimum_6dec"))
             if c is None or m is None:
                 return no(f"vault {vid}: direct deposits lack chain_id / minimum_6dec")
             direct = (str(c), m)
+            direct_open = dep["direct"].get("open") if isinstance(dep["direct"].get("open"), bool) else None
             e = seen(str(c), m)
             if e:
                 return no(e)
@@ -510,6 +539,7 @@ def read_vaults(j: Any) -> VaultsRead:
             if m is None or ids is None or any(x is None for x in ids):
                 return no(f"vault {vid}: CCTP deposits lack from_chain_ids / minimum_6dec")
             cctp = (tuple(str(x) for x in ids), m)
+            cctp_open = dep["cctp"].get("open") if isinstance(dep["cctp"].get("open"), bool) else None
             for c in cctp[0]:
                 e = seen(c, m)
                 if e:
@@ -568,7 +598,8 @@ def read_vaults(j: Any) -> VaultsRead:
         vaults.append(Vault(vid, str(cid), v["address"], handler, dom, direct, cctp, tuple(routes), vfee, maxw,
                             rv, rh, bv, None if bdom is None else _small(bdom), bu, bc,
                             None if ps is None else ps.lower(), None if po is None else tuple(a.lower() for a in po),
-                            None if pw is None else tuple(x.lower() for x in pw), None if pe is None else tuple(_small(d) for d in pe)))
+                            None if pw is None else tuple(x.lower() for x in pw), None if pe is None else tuple(_small(d) for d in pe),
+                            direct_open, cctp_open))
     dopen = []
     for cid in order:
         o = opens.get(cid)
@@ -831,6 +862,26 @@ class DepositCheck:
     net: int = 0
 
 
+def pick_deposit_vault(vaults: Tuple[Vault, ...], source_chain_id: Any,
+                       only: Optional[str] = None) -> Optional[Tuple[Vault, str]]:
+    """The vault a deposit from ``source_chain_id`` goes to (same rule as the network's read service): a direct route on
+    that chain first, else a CCTP route from it; of those vaults, the lowest id whose route is open; only when none is
+    open, the lowest id (so the answer is that vault's own refusal). ``only="cctp"`` looks at CCTP routes alone.
+    Returns ``(vault, "direct" | "cctp")``, or None when no vault takes it."""
+    cid = str(source_chain_id)
+
+    def lowest(xs, is_open):
+        xs = sorted(xs, key=lambda x: x.id)
+        return next((x for x in xs if is_open(x)), xs[0])
+    d = [] if only == "cctp" else [x for x in vaults if x.direct and x.direct[0] == cid]
+    if d:
+        return lowest(d, lambda x: x.direct_open is True), "direct"
+    c = [x for x in vaults if x.cctp and cid in x.cctp[0]]
+    if c:
+        return lowest(c, lambda x: x.cctp_open is True), "cctp"
+    return None
+
+
 def deposit_check(v: VaultsRead, source_chain_id: Any, amount: int, max_fee: int = 0,
                   sender: Optional[SenderCheck] = None) -> DepositCheck:
     """Decides, BEFORE anything is signed, whether a deposit of ``amount`` from ``source_chain_id`` may be built. For a
@@ -847,9 +898,9 @@ def deposit_check(v: VaultsRead, source_chain_id: Any, amount: int, max_fee: int
         return DepositCheck(False, "closed", "Deposits are not open.")
     if op is not True:
         return DepositCheck(False, "unknown", "Whether deposits are open cannot be confirmed right now, so nothing was built.")
-    direct = next((x for x in v.vaults if x.direct and x.direct[0] == cid), None)
-    cctp = None if direct else next((x for x in v.vaults if x.cctp and cid in x.cctp[0]), None)
-    vault = direct or cctp
+    pick = pick_deposit_vault(v.vaults, cid)
+    vault = pick[0] if pick else None
+    direct = pick is not None and pick[1] == "direct"
     mn = v.minimum_for(cid)
     if vault is None or mn is None:
         return DepositCheck(False, "no-vault", "No vault takes deposits from this chain.")
@@ -1901,7 +1952,8 @@ def fetch_vaults() -> VaultsRead:
     status, body = _get("/bridge/v4/vaults")
     if status != 200:
         return VaultsRead(ok=False, error=f"HTTP {status}")
-    v = read_vaults(body)
+    from .network import get_network
+    v = read_vaults(body, in_use=vaults_in_use(get_network().chain_id))
     return replace(v, read_at=time.monotonic()) if v.ok else v
 
 
@@ -2164,7 +2216,8 @@ def prepare_arc_deposit(sender: str, amount: int, *, arc_rpc_url: str, wait_conf
     gate = deposit_gate(v, ARC_CHAIN_ID, deployments)
     if gate.state != "open":
         return {"ok": False, "text": gate.text}
-    vault = next((x for x in v.vaults if x.cctp is not None and str(ARC_CHAIN_ID) in x.cctp[0]), None)
+    pick = pick_deposit_vault(v.vaults, ARC_CHAIN_ID, only="cctp")
+    vault = pick[0] if pick else None
     if vault is None or not vault.handler:
         return {"ok": False, "text": "No vault takes deposits from Arc."}
     max_fee = arc_deposit_fee(fetch_fee_quote(ARC_DOMAIN, vault.cctp_domain, ARC_DEPOSIT_FORWARDED), amount)
