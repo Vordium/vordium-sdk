@@ -58,6 +58,12 @@ def test_retired_never_listed():
     assert [x.id for x in b.read_vaults(r).vaults] == [1]
 
 
+def test_retired_list_never_listed():
+    r = copy.deepcopy(READ)
+    r["retired"] = [{"vault_id": 2, "retired_height": 1}]
+    assert [x.id for x in b.read_vaults(r).vaults] == [1]
+
+
 def test_cctp_only_and_no_vault():
     v = b.read_vaults(READ)
     p = b.pick_deposit_vault(v.vaults, 5042002, only="cctp")
@@ -70,7 +76,9 @@ def test_in_use_needs_id_and_address():
     assert b.vault_in_use(2, "421614", V2, lst)
     assert not b.vault_in_use(2, "421614", "0x" + "1" * 40, lst)
     assert not b.vault_in_use(1, "421614", "0x" + "1" * 40, lst)
-    assert b.vault_in_use(7, "1", "0x" + "1" * 40, lst)              # a chain the list does not name
+    assert not b.vault_in_use(7, "1", "0x" + "1" * 40, lst)          # a vault the list does not name, on any chain
+    assert not b.vault_in_use(2, "1", V2, lst)                       # the right vault on another chain
+    assert b.vault_in_use(7, "1", "0x" + "1" * 40, None)             # no list: every vault
     assert b.vaults_in_use(999) is None
 
 

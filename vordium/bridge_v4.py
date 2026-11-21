@@ -454,11 +454,10 @@ def vaults_in_use(chain_id: Any) -> InUse:
 
 
 def vault_in_use(vault_id: int, chain_id: str, address: str, in_use: InUse) -> bool:
-    """On a vault chain the list names, only a vault it names (id + address) is in use; any vault on another chain is."""
+    """With a list, only a vault it names (vault chain + id + address) is in use; with none (None), every vault is."""
     if in_use is None:
         return True
-    here = [x for x in in_use if x[1] == str(chain_id)]
-    return not here or any(x[0] == vault_id and x[2] == str(address).lower() for x in here)
+    return any(x[1] == str(chain_id) and x[0] == vault_id and x[2] == str(address).lower() for x in in_use)
 
 
 @dataclass(frozen=True)
@@ -482,7 +481,8 @@ class VaultsRead:
 
 
 def read_vaults(j: Any, in_use: InUse = None) -> VaultsRead:
-    """Reads the public vault list; anything not in the published shape is refused whole. A vault the read marks retired,
+    """Reads the public vault list; anything not in the published shape is refused whole. A vault the read marks retired
+    (on the vault, or in its ``retired`` list),
     and (with ``in_use``, see :func:`vaults_in_use`) a vault not in use, is left out of the list."""
     def no(e: str) -> VaultsRead:
         return VaultsRead(ok=False, error=e)
@@ -509,6 +509,7 @@ def read_vaults(j: Any, in_use: InUse = None) -> VaultsRead:
         return None
 
     vaults: List[Vault] = []
+    retired_ids = {_small(r.get("vault_id")) for r in (j.get("retired") if isinstance(j.get("retired"), list) else []) if isinstance(r, dict)} - {None}
     for v in j["vaults"]:
         if not isinstance(v, dict):
             return no("a vault entry is not an object")
@@ -518,7 +519,7 @@ def read_vaults(j: Any, in_use: InUse = None) -> VaultsRead:
         handler = v.get("handler")
         if handler is not None and not _is_addr(handler):
             return no(f"vault {vid}: handler is not an address")
-        if v.get("retired") is True or not vault_in_use(vid, str(cid), v["address"], in_use):
+        if v.get("retired") is True or vid in retired_ids or not vault_in_use(vid, str(cid), v["address"], in_use):
             continue
         dep = v.get("deposits") if isinstance(v.get("deposits"), dict) else {}
         direct = cctp = None
