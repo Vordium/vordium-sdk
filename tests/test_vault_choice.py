@@ -64,6 +64,13 @@ def test_retired_list_never_listed():
     assert [x.id for x in b.read_vaults(r).vaults] == [1]
 
 
+@pytest.mark.parametrize("bad", [{"2": 1}, [{"vaultId": 2}], [{"vault_id": "2a"}], ["x"]])
+def test_retired_list_wrong_shape_refused(bad):
+    r = copy.deepcopy(READ)
+    r["retired"] = bad
+    assert not b.read_vaults(r).ok
+
+
 def test_cctp_only_and_no_vault():
     v = b.read_vaults(READ)
     p = b.pick_deposit_vault(v.vaults, 5042002, only="cctp")

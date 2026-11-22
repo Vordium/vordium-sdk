@@ -509,7 +509,15 @@ def read_vaults(j: Any, in_use: InUse = None) -> VaultsRead:
         return None
 
     vaults: List[Vault] = []
-    retired_ids = {_small(r.get("vault_id")) for r in (j.get("retired") if isinstance(j.get("retired"), list) else []) if isinstance(r, dict)} - {None}
+    retired = j.get("retired")
+    if retired is not None and not isinstance(retired, list):
+        return no("retired is not a list")
+    retired_ids = set()
+    for r in retired or []:
+        rid = _small(r.get("vault_id")) if isinstance(r, dict) else None
+        if rid is None:
+            return no("a retired entry has no vault_id")
+        retired_ids.add(rid)
     for v in j["vaults"]:
         if not isinstance(v, dict):
             return no("a vault entry is not an object")
