@@ -111,7 +111,9 @@ def genesis_from(spec: Any, status_genesis: Any = None) -> Union[str, "tuple[str
 def signing_phase(releases: Any, chain_id: int, head: Optional[int], spec: Any, status_genesis: Any = None, *,
                   require_activation: bool = False) -> SigningPhase:
     """The phase for a signature made now. ``head`` is the chain's current height (None = unreadable).
-    ``require_activation`` (the main network): a release list naming no switch is ``unknown``, never legacy."""
+    ``require_activation`` (the main network): a release list naming no switch is ``unknown``, never legacy.
+    :func:`read_signing_phase` sets it for the main network; a caller who reads the lists itself and signs for the
+    main network passes ``require_activation=True``."""
     H = activation_height(releases, chain_id)
     if isinstance(H, str):
         return SigningPhase("unknown", reason=H)
