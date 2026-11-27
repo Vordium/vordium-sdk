@@ -203,6 +203,8 @@ def read_signing_phase(rpc_url: Optional[str] = None, spec_url: Optional[str] = 
     status = attempt(f"{base}/status")
     head = status.get("chain_head") if isinstance(status, dict) else None
     sg = status.get("genesis_sha256") if isinstance(status, dict) else None
-    # the main network's switch is long active: a list naming none is never read as "sign in the legacy format"
-    return signing_phase(releases, cid, head if _is_height(head) else None, spec, sg,
-                         require_activation=getattr(net, "name", None) == "mainnet")
+    # the main network's switch is long active: a list naming none is never read as "sign in the legacy format" -- the
+    # main network by name, or by its chain id (a network built from its pin, named by chain id, or an override)
+    from .pins import PINS
+    main = getattr(net, "name", None) == "mainnet" or cid == PINS["mainnet"].chain_id
+    return signing_phase(releases, cid, head if _is_height(head) else None, spec, sg, require_activation=main)

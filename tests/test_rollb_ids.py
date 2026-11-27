@@ -90,21 +90,37 @@ def test_reasons_name_no_setting():
 
 
 class _Net:
-    def __init__(self, name):
-        self.name, self.chain_id = name, CHAIN
+    def __init__(self, name, chain_id=CHAIN):
+        self.name, self.chain_id = name, chain_id
 
 
-@pytest.mark.parametrize("name,kind", [("mainnet", "unknown"), ("testnet", "legacy"), (None, "legacy")])
-def test_live_read_requires_the_switch_on_the_main_network(monkeypatch, name, kind):
+# the main network by name, or unnamed but on its chain id (built from its pin, named by chain id): the switch is required;
+# testnet and a hand-built network on another chain read "no switch named" as not scheduled
+@pytest.mark.parametrize("name,chain_id,kind", [("mainnet", CHAIN, "unknown"), (None, CHAIN, "unknown"),
+                                                ("testnet", 101102, "legacy"), (None, 424242, "legacy")])
+def test_live_read_requires_the_switch_on_the_main_network(monkeypatch, name, chain_id, kind):
     from vordium import network
-    monkeypatch.setattr(network, "get_network", lambda: _Net(name))
+    release_list = dict(copy.deepcopy(TODAY), chain_id=chain_id)
+    monkeypatch.setattr(network, "get_network", lambda: _Net(name, chain_id))
+    monkeypatch.setattr(network, "api_base", lambda net: "https://rpc.example")
+    monkeypatch.setattr(network, "default_spec_url", lambda: "https://rpc.example/network-spec.json")
+    monkeypatch.setattr(network, "releases_url", lambda net, rpc=None: "https://rpc.example/releases.json")
+    answers = {"https://rpc.example/releases.json": release_list, "https://rpc.example/network-spec.json": SPEC,
+               "https://rpc.example/status": {"chain_head": H, "genesis_sha256": G}}
+    monkeypatch.setattr(rollb, "_get_json", lambda url, timeout: answers[url])
+    assert rollb.read_signing_phase().kind == kind
+
+
+def test_live_read_with_a_chain_id_override_to_the_main_network(monkeypatch):
+    from vordium import network
+    monkeypatch.setattr(network, "get_network", lambda: _Net("testnet", 101102))
     monkeypatch.setattr(network, "api_base", lambda net: "https://rpc.example")
     monkeypatch.setattr(network, "default_spec_url", lambda: "https://rpc.example/network-spec.json")
     monkeypatch.setattr(network, "releases_url", lambda net, rpc=None: "https://rpc.example/releases.json")
     answers = {"https://rpc.example/releases.json": TODAY, "https://rpc.example/network-spec.json": SPEC,
                "https://rpc.example/status": {"chain_head": H, "genesis_sha256": G}}
     monkeypatch.setattr(rollb, "_get_json", lambda url, timeout: answers[url])
-    assert rollb.read_signing_phase().kind == kind
+    assert rollb.read_signing_phase(chain_id=CHAIN).kind == "unknown"
 
 
 def test_live_read_on_the_main_network_reads_the_id(monkeypatch):
