@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- `registration()` needs the agent's record read right before signing: `record=read_agent_record(owner, agent)`
+  (new). An agent that was ever revoked raises `AgentWasRevoked`: a revoked agent is never registered again; make a new
+  key for a new agent. A live agent may be registered again; an answer that is not an agent read signs nothing.
+- `sign_owner_op()` and `submit_body()` sign a registration only as `registration()` built it.
+
 ## 1.8.0
 - The signing-format switch is read from the network's release list by its id, `named-agents` (`activation_id` with
   `activation_height`, or an `activations[]` row with `id`), and by the earlier key while a list carries it. Both forms at

@@ -1,6 +1,6 @@
-"""A revoked agent is never registered again: the network switches a revoked agent back on when it is registered again,
-so ``registration()`` needs the agent's record read right before signing and refuses one that was ever revoked.
-A live agent may be registered again (renew / extend); the network's ``found: false`` is a new agent. Offline."""
+"""A revoked agent is never registered again: ``registration()`` needs the agent's record read right before signing and
+refuses one that was ever revoked; only a registration it built is signed. A live agent may be registered again
+(renew / extend); the network's ``found: false`` is a new agent. Offline."""
 
 import pytest
 
@@ -73,3 +73,21 @@ def test_read_agent_record_reads_or_refuses(monkeypatch):
 
 def test_exports():
     assert agent_ops.AgentWasRevoked is AgentWasRevoked and issubclass(AgentWasRevoked, ValueError)
+
+
+def test_only_a_found_answer_counts_as_read():
+    for bad in ({}, {"error": "not found"}, {"found": "yes"}, {"found": 1}):
+        with pytest.raises(ValueError, match="could not be read"):
+            reg(bad)
+
+
+def test_a_hand_built_registration_is_never_signed():
+    from vordium import sign_owner_op, submit_body
+    v = {"owner": OWNER, "agent": AGENT, "name": "Grid bot", "mandate": "m", "expiresMs": 1, "nonce": 7}
+    with pytest.raises(ValueError, match="signed only from registration"):
+        sign_owner_op("0x" + "11" * 32, "RegisterAgentV2", v)
+    with pytest.raises(ValueError, match="signed only from registration"):
+        submit_body("RegisterAgentV2", v, "0x" + "ab" * 65)
+    op, checked = reg(LIVE)
+    body = submit_body(op, checked, "0x" + "ab" * 65)
+    assert body["op"] == "RegisterAgentV2" and body["agent"].lower() == AGENT

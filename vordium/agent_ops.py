@@ -71,8 +71,7 @@ SUBMIT_FIELDS: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
 
 
 class AgentWasRevoked(ValueError):
-    """The agent was revoked before. The network switches a revoked agent back on when it is registered again, so a
-    revoked agent is never registered again: make a new key for a new agent."""
+    """The agent was revoked before. A revoked agent is never registered again: make a new key for a new agent."""
 
     def __init__(self, agent: str):
         super().__init__(f"agent {agent} was revoked before; a revoked agent is never registered again: make a new key "
@@ -80,11 +79,22 @@ class AgentWasRevoked(ValueError):
         self.agent = agent
 
 
+def record_read(record: Any) -> bool:
+    """True when ``record`` is an agent read the network answered: ``found`` true (an agent record) or false (never
+    added). Any other answer counts as not read, and nothing is signed on it."""
+    return isinstance(record, dict) and record.get("found") in (True, False) and isinstance(record.get("found"), bool)
+
+
+class CheckedRegistration(dict):
+    """A registration value built by :func:`registration` after its record check; :func:`submit_body` and
+    :func:`sign_owner_op` sign a registration only in this form."""
+
+
 def was_revoked(record: Any) -> bool:
     """True when the agent's record (``GET /agents/{owner}/{agent}``) shows it was ever revoked: ``revoked_at_ms`` or
     ``revoked_height`` set, ``revoked`` true, or ``status`` "revoked". The network's ``found: false`` (never added) is
     never revoked."""
-    if not isinstance(record, dict) or record.get("found") is False:
+    if not record_read(record) or record.get("found") is False:
         return False
     def _set(v: Any) -> bool:
         return v not in (None, 0, "0", "") and v is not False
@@ -102,7 +112,7 @@ def read_agent_record(owner: str, agent: str, rest: Optional[str] = None, timeou
         rec = rollb._get_json(f"{base}/agents/{owner}/{agent}", timeout)
     except Exception as e:  # noqa: BLE001 - any failed read means "not read"
         raise ValueError(f"the agent's record could not be read ({type(e).__name__}); nothing was signed") from None
-    if not isinstance(rec, dict):
+    if not record_read(rec):
         raise ValueError("the agent's record could not be read (not a record); nothing was signed")
     return rec
 
@@ -117,12 +127,12 @@ def registration(owner: str, agent: str, mandate: str, expires_ms: int, nonce: i
     normalised). Raises :class:`vordium.rollb.SigningPaused` in the window or when the format is unknown.
 
     ``record`` is the agent's record read right before signing (:func:`read_agent_record`). An agent that was ever
-    revoked raises :class:`AgentWasRevoked` (the network would switch it back on); a live agent may be registered again
-    (renew / extend); the network's ``found: false`` is a new agent."""
+    revoked raises :class:`AgentWasRevoked`: a revoked agent is never registered again. A live agent may be registered
+    again (renew / extend); the network's ``found: false`` is a new agent."""
     if record is _RECORD_NEEDED:
         raise ValueError("registration() needs the agent's record read right before signing: "
                          "record=read_agent_record(owner, agent). A revoked agent is never registered again.")
-    if not isinstance(record, dict):
+    if not record_read(record):
         raise ValueError("the agent's record could not be read; nothing was signed")
     if was_revoked(record):
         raise AgentWasRevoked(agent)
@@ -130,10 +140,10 @@ def registration(owner: str, agent: str, mandate: str, expires_ms: int, nonce: i
     if phase.kind == "genesis-bound":
         if name is None:
             raise ValueError("from the activation height the chain requires a name for every agent (RegisterAgentV2)")
-        return "RegisterAgentV2", {"owner": owner, "agent": agent, "name": require_name(name), "mandate": mandate,
-                                   "expiresMs": int(expires_ms), "nonce": int(nonce)}
-    return "RegisterAgent", {"owner": owner, "agent": agent, "mandate": mandate,
-                             "expiresMs": int(expires_ms), "nonce": int(nonce)}
+        return "RegisterAgentV2", CheckedRegistration({"owner": owner, "agent": agent, "name": require_name(name),
+                                                       "mandate": mandate, "expiresMs": int(expires_ms), "nonce": int(nonce)})
+    return "RegisterAgent", CheckedRegistration({"owner": owner, "agent": agent, "mandate": mandate,
+                                                 "expiresMs": int(expires_ms), "nonce": int(nonce)})
 
 
 def rename(owner: str, agent: str, name: str, nonce: int, phase: SigningPhase) -> Tuple[str, Dict[str, Any]]:
@@ -216,6 +226,7 @@ def submit_body(op: str, value: Dict[str, Any], signature: str) -> Dict[str, Any
     fields = SUBMIT_FIELDS.get(op)
     if fields is None:
         raise ValueError(f"{op} is not an agent owner op")
+    _checked(op, value)
     s = signature.lower()
     if not (s.startswith("0x") and len(s) == 132 and all(c in "0123456789abcdef" for c in s[2:])):
         raise ValueError("signature is not a 65-byte lowercase 0x-hex string")
@@ -228,8 +239,16 @@ def submit_body(op: str, value: Dict[str, Any], signature: str) -> Dict[str, Any
     return body
 
 
+def _checked(op: str, value: Any) -> None:
+    if op in ("RegisterAgent", "RegisterAgentV2") and not isinstance(value, CheckedRegistration):
+        raise ValueError(f"{op} is signed only from registration(..., record=read_agent_record(owner, agent)): "
+                         "a revoked agent is never registered again. Nothing was signed.")
+
+
 def sign_owner_op(owner_private_key: str, op: str, value: Dict[str, Any]) -> Dict[str, Any]:
-    """Sign ``(op, value)`` with the OWNER key (65-byte ``r||s||v``) and return the ``/submit`` body."""
+    """Sign ``(op, value)`` with the OWNER key (65-byte ``r||s||v``) and return the ``/submit`` body. A registration
+    is signed only as :func:`registration` built it (after its record check)."""
+    _checked(op, value)
     return submit_body(op, value, sign_agent_op(owner_private_key, op, value))
 
 

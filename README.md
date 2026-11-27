@@ -144,7 +144,8 @@ live before it signs, and refuses to sign when it cannot confirm the format the 
 from vordium import read_agent_record, read_signing_phase, registration, rename, sign_owner_op
 
 phase = read_signing_phase()          # read it right before signing
-record = read_agent_record(owner, agent)   # a revoked agent raises AgentWasRevoked: make a new key instead
+record = read_agent_record(owner, agent)   # unreadable: ValueError, nothing signed
+# registration() raises AgentWasRevoked for an agent that was ever revoked: make a new key for a new agent
 op, value = registration(owner, agent, "strategy: Grid", expires_ms, nonce, phase, name="Grid bot", record=record)
 body = sign_owner_op(owner_key, op, value)   # RegisterAgentV2: the on-chain name is required
 ```
