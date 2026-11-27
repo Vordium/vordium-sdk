@@ -76,7 +76,8 @@ def test_types_struct_hashes_and_digests_match_published():
         m = encode_typed_data(domain_data=eip712.domain(), message_types={op: eip712.TYPES[op]},
                               message_data=vec["message"])
         assert _eq("0x" + m.body.hex(), vec["structHash"]), f"{op}: structHash"
-        assert _eq(eip712.digest(op, vec["message"]), vec["digest"]), f"{op}: digest"
+        m = agent_ops._stamp(vec["message"]) if op in ("RegisterAgent", "RegisterAgentV2") else vec["message"]
+        assert _eq(eip712.digest(op, m), vec["digest"]), f"{op}: digest"
 
 
 def test_signatures_are_the_published_65_bytes():

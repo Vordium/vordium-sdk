@@ -91,16 +91,29 @@ _STAMP = object()     # only registration() holds it: a value without it was not
 class CheckedRegistration(dict):
     """A registration value built by :func:`registration` after its record check, read-only. Every signer in this
     package (:func:`sign_owner_op`, :func:`submit_body`, :func:`vordium.eip712.sign_agent_op`) signs a registration
-    only in this form."""
+    only in this form. A guard against mistakes in calling code, not a security boundary: code holding the key can
+    sign anything. A copy or a pickled value is a plain, unchecked value."""
 
     def __init__(self, value: Dict[str, Any], stamp: Any = None):
+        if "_stamp" in self.__dict__:          # built once: never filled or stamped again
+            self._readonly()
         super().__init__(value)
         object.__setattr__(self, "_stamp", stamp)
 
     def _readonly(self, *a: Any, **k: Any) -> None:
         raise TypeError("a checked registration cannot be changed: build a new one with registration()")
 
-    __setitem__ = __delitem__ = update = pop = popitem = setdefault = clear = _readonly  # type: ignore[assignment]
+    __setitem__ = __delitem__ = update = pop = popitem = setdefault = clear = __ior__ = _readonly  # type: ignore[assignment]
+
+    def __copy__(self) -> Dict[str, Any]:
+        return dict(self)                        # a copy is a plain value: not checked
+
+    def __deepcopy__(self, memo: Any) -> Dict[str, Any]:
+        import copy
+        return copy.deepcopy(dict(self), memo)
+
+    def __reduce__(self) -> Any:
+        return (dict, (dict(self),))             # pickled as a plain value: not checked
 
     def __setattr__(self, name: str, v: Any) -> None:
         self._readonly()

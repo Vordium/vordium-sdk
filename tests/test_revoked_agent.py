@@ -108,3 +108,15 @@ def test_a_checked_registration_cannot_be_changed_or_forged():
     with pytest.raises(ValueError, match="signed only from"):
         eip712.sign_op("0x" + "11" * 32, op, dict(v))
     assert eip712.sign_agent_op("0x" + "11" * 32, op, v).startswith("0x")
+    # neither |= nor building it again changes a checked value or keeps its mark on new content
+    with pytest.raises(TypeError, match="cannot be changed"):
+        v |= {"agent": "0x" + "b" * 40}
+    with pytest.raises(TypeError, match="cannot be changed"):
+        v.__init__({"agent": "0x" + "b" * 40}, getattr(v, "_stamp"))
+    assert v["agent"] == AGENT
+    import copy, pickle
+    for c in (copy.copy(v), copy.deepcopy(v), pickle.loads(pickle.dumps(v))):
+        assert c == dict(v) and not agent_ops.is_checked_registration(c)
+    with pytest.raises(ValueError, match="signed only from"):
+        eip712.digest(op, dict(v))
+    assert eip712.digest(op, v).startswith("0x")
