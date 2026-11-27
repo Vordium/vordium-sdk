@@ -8,9 +8,11 @@ will land at, and near the switch this SDK refuses to sign at all:
     H - 3000 <= head < H    window          refused: a signature made now could land on either side of H
     head >= H               genesis-bound   EIP-191 messages carry ``Genesis: <sha256>`` as line 3; RegisterAgentV2
 
-``H`` is read live from the chain's release list (``releases.json``: any release's ``activations`` or
-``activation_key``/``activation_height``), never typed. No release naming the key means the switch is not scheduled:
-legacy. The genesis comes from the network spec (``genesisSha256``) and must agree with the node's ``/status``.
+``H`` is read live from the chain's release list (``releases.json``), never typed: a release's ``activation_id``
+(or the earlier ``activation_key``) with its ``activation_height``, or an ``activations`` row whose ``id`` (or
+earlier ``key``) names the switch. No release naming the switch means it is not scheduled: legacy -- except on the
+main network (``require_activation``), whose switch is long active: there a list naming none is ``unknown`` and
+nothing is signed, never the legacy format. The genesis comes from the network spec (``genesisSha256``) and must agree with the node's ``/status``.
 Anything unreadable, ambiguous or contradictory is ``unknown`` and nothing is signed.
 
 The pure functions take what was read; :func:`read_signing_phase` reads it. The web app carries the same rule;
@@ -27,6 +29,9 @@ from typing import Any, List, Optional, Union
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ROLLB_KEY = "aa2007_activation_height"
+#: The upgrade's id in the release list (``activation_id``, ``activations[].id``); the earlier key is read too.
+ROLLB_ID = "named-agents"
+_SWITCH = "the signing-format switch"
 #: Heights below H in which nothing is signed.
 ROLLB_WINDOW = 3000
 
@@ -70,19 +75,19 @@ def activation_height(releases: Any, chain_id: int) -> Union[int, None, str]:
     for rel in releases["releases"]:
         if not isinstance(rel, dict):
             continue
-        if rel.get("activation_key") == ROLLB_KEY:
+        if rel.get("activation_id") == ROLLB_ID or rel.get("activation_key") == ROLLB_KEY:
             if not _is_activation(rel.get("activation_height")):
-                return f"a release names {ROLLB_KEY} without a valid height"
+                return f"a release names {_SWITCH} without a valid height"
             found.add(rel["activation_height"])
         acts = rel.get("activations")
         if isinstance(acts, list):
             for a in acts:
-                if isinstance(a, dict) and a.get("key") == ROLLB_KEY:
+                if isinstance(a, dict) and (a.get("id") == ROLLB_ID or a.get("key") == ROLLB_KEY):
                     if not _is_activation(a.get("height")):
-                        return f"a release names {ROLLB_KEY} without a valid height"
+                        return f"a release names {_SWITCH} without a valid height"
                     found.add(a["height"])
     if len(found) > 1:
-        return f"the release list names {ROLLB_KEY} at {len(found)} different heights"
+        return f"the release list names {_SWITCH} at {len(found)} different heights"
     return next(iter(found)) if found else None
 
 
@@ -103,12 +108,16 @@ def genesis_from(spec: Any, status_genesis: Any = None) -> Union[str, "tuple[str
     return s
 
 
-def signing_phase(releases: Any, chain_id: int, head: Optional[int], spec: Any, status_genesis: Any = None) -> SigningPhase:
-    """The phase for a signature made now. ``head`` is the chain's current height (None = unreadable)."""
+def signing_phase(releases: Any, chain_id: int, head: Optional[int], spec: Any, status_genesis: Any = None, *,
+                  require_activation: bool = False) -> SigningPhase:
+    """The phase for a signature made now. ``head`` is the chain's current height (None = unreadable).
+    ``require_activation`` (the main network): a release list naming no switch is ``unknown``, never legacy."""
     H = activation_height(releases, chain_id)
     if isinstance(H, str):
         return SigningPhase("unknown", reason=H)
     if H is None:
+        if require_activation:
+            return SigningPhase("unknown", reason=f"the release list does not name {_SWITCH}")
         return SigningPhase("legacy", H=None, head=head)
     if not _is_height(head):
         return SigningPhase("unknown", reason="the chain's current height could not be read")
@@ -194,4 +203,6 @@ def read_signing_phase(rpc_url: Optional[str] = None, spec_url: Optional[str] = 
     status = attempt(f"{base}/status")
     head = status.get("chain_head") if isinstance(status, dict) else None
     sg = status.get("genesis_sha256") if isinstance(status, dict) else None
-    return signing_phase(releases, cid, head if _is_height(head) else None, spec, sg)
+    # the main network's switch is long active: a list naming none is never read as "sign in the legacy format"
+    return signing_phase(releases, cid, head if _is_height(head) else None, spec, sg,
+                         require_activation=getattr(net, "name", None) == "mainnet")
