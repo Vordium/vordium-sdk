@@ -16,6 +16,13 @@ from eth_utils import keccak
 
 from vordium import agent_ops, eip712, names, referral, rollb
 
+
+def _registration(*a, **k):
+    """registration() with the record a new agent reads (the network's found:false) unless a test passes its own."""
+    k.setdefault("record", {"found": False})
+    return agent_ops.registration(*a, **k)
+
+
 CHAIN = 101101
 G = "2c1c0679fa6ab8358f1d3e8d294a8d1c73ac2e2caf9079f1216abedc3d9fdf4f"
 SPEC = {"genesisSha256": G}
@@ -185,16 +192,16 @@ def test_type_hashes_match_the_published_types():
 
 def test_registration_by_phase():
     o, a = "0x" + "11" * 20, "0x" + "22" * 20
-    assert agent_ops.registration(o, a, "mm", 1, 7, phase()) == \
+    assert _registration(o, a, "mm", 1, 7, phase()) == \
         ("RegisterAgent", {"owner": o, "agent": a, "mandate": "mm", "expiresMs": 1, "nonce": 7})
-    assert agent_ops.registration(o, a, "mm", 1, 7, phase(with_h(H), H), name="  mm   bot ") == \
+    assert _registration(o, a, "mm", 1, 7, phase(with_h(H), H), name="  mm   bot ") == \
         ("RegisterAgentV2", {"owner": o, "agent": a, "name": "mm bot", "mandate": "mm", "expiresMs": 1, "nonce": 7})
     with pytest.raises(ValueError, match="requires a name"):
-        agent_ops.registration(o, a, "mm", 1, 7, phase(with_h(H), H))
+        _registration(o, a, "mm", 1, 7, phase(with_h(H), H))
     with pytest.raises(names.InvalidAgentName):
-        agent_ops.registration(o, a, "mm", 1, 7, phase(with_h(H), H), name="official bot")
+        _registration(o, a, "mm", 1, 7, phase(with_h(H), H), name="official bot")
     with pytest.raises(rollb.SigningPaused):
-        agent_ops.registration(o, a, "mm", 1, 7, phase(with_h(H), H - 2), name="mm bot")
+        _registration(o, a, "mm", 1, 7, phase(with_h(H), H - 2), name="mm bot")
     with pytest.raises(ValueError, match="only from the activation height"):
         agent_ops.rename(o, a, "mm bot", 8, phase())
     assert agent_ops.rename(o, a, "mm bot", 8, phase(with_h(H), H)) == \
@@ -204,7 +211,7 @@ def test_registration_by_phase():
 def test_signed_bodies():
     owner = Account.from_key("0x0ba9e90da38e10d38b665eab483937922935bf861abf17a28e6e1b83af21c1f1")  # public test key
     agent = "0x705b803E72B85900854704C9917bA11FFD24d3c6"
-    op, value = agent_ops.registration(owner.address, agent, "mm", 1, 7, phase(with_h(H), H), name="mm bot")
+    op, value = _registration(owner.address, agent, "mm", 1, 7, phase(with_h(H), H), name="mm bot")
     body = agent_ops.sign_owner_op(owner.key, op, value)
     assert list(body) == ["op", "owner", "agent", "name", "mandate", "expires_ms", "nonce", "signature"]
     assert body["op"] == "RegisterAgentV2" and body["name"] == "mm bot" and body["expires_ms"] == 1

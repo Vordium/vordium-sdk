@@ -20,6 +20,13 @@ from eth_utils import keccak
 from vordium import agent_ops, eip712, money, names, policy, referral, rollb
 from vordium import network as net
 
+
+def _registration(*a, **k):
+    """registration() with the record a new agent reads (the network's found:false) unless a test passes its own."""
+    k.setdefault("record", {"found": False})
+    return agent_ops.registration(*a, **k)
+
+
 HERE = Path(__file__).parent / "vectors"
 VECTORS = HERE / "rollb-client-vectors-2c1c0679.json"
 #: The sha256 of the vector file. A cross-check pin, not a value.
@@ -77,7 +84,7 @@ def _build(op):
     """(op, value) through the SDK's own builder for that op, from the vector's fields."""
     f = OPS[op]["fields"]
     if op == "RegisterAgentV2":
-        return agent_ops.registration(f["owner"], f["agent"], f["mandate"], f["expiresMs"], f["nonce"], BOUND, name=f["name"])
+        return _registration(f["owner"], f["agent"], f["mandate"], f["expiresMs"], f["nonce"], BOUND, name=f["name"])
     if op == "SetAgentName":
         return agent_ops.rename(f["owner"], f["agent"], f["name"], f["nonce"], BOUND)
     if op == "SetAgentPolicyV1":
@@ -165,7 +172,7 @@ def test_nothing_is_built_before_h(op, ph):
     with pytest.raises((ValueError, rollb.SigningPaused)):
         if op == "RegisterAgentV2":
             # below H this becomes the legacy RegisterAgent — never the V2 op
-            n, _ = agent_ops.registration(f["owner"], f["agent"], f["mandate"], f["expiresMs"], f["nonce"], ph, name=f["name"])
+            n, _ = _registration(f["owner"], f["agent"], f["mandate"], f["expiresMs"], f["nonce"], ph, name=f["name"])
             if n != "RegisterAgentV2":
                 raise ValueError("legacy op below H")
         elif op == "SetAgentName":

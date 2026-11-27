@@ -70,11 +70,62 @@ SUBMIT_FIELDS: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
 }
 
 
+class AgentWasRevoked(ValueError):
+    """The agent was revoked before. The network switches a revoked agent back on when it is registered again, so a
+    revoked agent is never registered again: make a new key for a new agent."""
+
+    def __init__(self, agent: str):
+        super().__init__(f"agent {agent} was revoked before; a revoked agent is never registered again: make a new key "
+                         "for a new agent. Nothing was signed.")
+        self.agent = agent
+
+
+def was_revoked(record: Any) -> bool:
+    """True when the agent's record (``GET /agents/{owner}/{agent}``) shows it was ever revoked: ``revoked_at_ms`` or
+    ``revoked_height`` set, ``revoked`` true, or ``status`` "revoked". The network's ``found: false`` (never added) is
+    never revoked."""
+    if not isinstance(record, dict) or record.get("found") is False:
+        return False
+    def _set(v: Any) -> bool:
+        return v not in (None, 0, "0", "") and v is not False
+    status = record.get("status")
+    return (_set(record.get("revoked_at_ms")) or _set(record.get("revoked_height")) or record.get("revoked") is True
+            or (isinstance(status, str) and "revoked" in status.lower()))
+
+
+def read_agent_record(owner: str, agent: str, rest: Optional[str] = None, timeout: float = 8.0) -> Dict[str, Any]:
+    """The agent's record as the network holds it now (``GET <rest>/agents/{owner}/{agent}``; ``rest`` defaults to the
+    current network's REST address). Raises ``ValueError`` when it cannot be read: nothing should be signed then."""
+    from . import network, rollb
+    base = (rest or network.api_base(network.get_network())).rstrip("/")
+    try:
+        rec = rollb._get_json(f"{base}/agents/{owner}/{agent}", timeout)
+    except Exception as e:  # noqa: BLE001 - any failed read means "not read"
+        raise ValueError(f"the agent's record could not be read ({type(e).__name__}); nothing was signed") from None
+    if not isinstance(rec, dict):
+        raise ValueError("the agent's record could not be read (not a record); nothing was signed")
+    return rec
+
+
+_RECORD_NEEDED = object()
+
+
 def registration(owner: str, agent: str, mandate: str, expires_ms: int, nonce: int,
-                 phase: SigningPhase, name: Optional[str] = None) -> Tuple[str, Dict[str, Any]]:
+                 phase: SigningPhase, name: Optional[str] = None, *, record: Any = _RECORD_NEEDED) -> Tuple[str, Dict[str, Any]]:
     """``(primary_type, value)`` for registering ``agent`` at ``phase``: ``RegisterAgent`` below H (a name, if
     given, stays yours -- the chain has nowhere to keep it), ``RegisterAgentV2`` from H (``name`` required and
-    normalised). Raises :class:`vordium.rollb.SigningPaused` in the window or when the format is unknown."""
+    normalised). Raises :class:`vordium.rollb.SigningPaused` in the window or when the format is unknown.
+
+    ``record`` is the agent's record read right before signing (:func:`read_agent_record`). An agent that was ever
+    revoked raises :class:`AgentWasRevoked` (the network would switch it back on); a live agent may be registered again
+    (renew / extend); the network's ``found: false`` is a new agent."""
+    if record is _RECORD_NEEDED:
+        raise ValueError("registration() needs the agent's record read right before signing: "
+                         "record=read_agent_record(owner, agent). A revoked agent is never registered again.")
+    if not isinstance(record, dict):
+        raise ValueError("the agent's record could not be read; nothing was signed")
+    if was_revoked(record):
+        raise AgentWasRevoked(agent)
     require_signable(phase)
     if phase.kind == "genesis-bound":
         if name is None:
