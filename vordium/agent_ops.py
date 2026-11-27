@@ -85,9 +85,35 @@ def record_read(record: Any) -> bool:
     return isinstance(record, dict) and record.get("found") in (True, False) and isinstance(record.get("found"), bool)
 
 
+_STAMP = object()     # only registration() holds it: a value without it was not checked
+
+
 class CheckedRegistration(dict):
-    """A registration value built by :func:`registration` after its record check; :func:`submit_body` and
-    :func:`sign_owner_op` sign a registration only in this form."""
+    """A registration value built by :func:`registration` after its record check, read-only. Every signer in this
+    package (:func:`sign_owner_op`, :func:`submit_body`, :func:`vordium.eip712.sign_agent_op`) signs a registration
+    only in this form."""
+
+    def __init__(self, value: Dict[str, Any], stamp: Any = None):
+        super().__init__(value)
+        object.__setattr__(self, "_stamp", stamp)
+
+    def _readonly(self, *a: Any, **k: Any) -> None:
+        raise TypeError("a checked registration cannot be changed: build a new one with registration()")
+
+    __setitem__ = __delitem__ = update = pop = popitem = setdefault = clear = _readonly  # type: ignore[assignment]
+
+    def __setattr__(self, name: str, v: Any) -> None:
+        self._readonly()
+
+
+def is_checked_registration(value: Any) -> bool:
+    """True only for a value :func:`registration` built after its record check."""
+    return isinstance(value, CheckedRegistration) and getattr(value, "_stamp", None) is _STAMP
+
+
+def _stamp(value: Dict[str, Any]) -> CheckedRegistration:
+    """For this package's own vector tests only: a registration value marked as checked."""
+    return CheckedRegistration(value, _STAMP)
 
 
 def was_revoked(record: Any) -> bool:
@@ -141,9 +167,9 @@ def registration(owner: str, agent: str, mandate: str, expires_ms: int, nonce: i
         if name is None:
             raise ValueError("from the activation height the chain requires a name for every agent (RegisterAgentV2)")
         return "RegisterAgentV2", CheckedRegistration({"owner": owner, "agent": agent, "name": require_name(name),
-                                                       "mandate": mandate, "expiresMs": int(expires_ms), "nonce": int(nonce)})
+                                                       "mandate": mandate, "expiresMs": int(expires_ms), "nonce": int(nonce)}, _STAMP)
     return "RegisterAgent", CheckedRegistration({"owner": owner, "agent": agent, "mandate": mandate,
-                                                 "expiresMs": int(expires_ms), "nonce": int(nonce)})
+                                                 "expiresMs": int(expires_ms), "nonce": int(nonce)}, _STAMP)
 
 
 def rename(owner: str, agent: str, name: str, nonce: int, phase: SigningPhase) -> Tuple[str, Dict[str, Any]]:
@@ -240,7 +266,7 @@ def submit_body(op: str, value: Dict[str, Any], signature: str) -> Dict[str, Any
 
 
 def _checked(op: str, value: Any) -> None:
-    if op in ("RegisterAgent", "RegisterAgentV2") and not isinstance(value, CheckedRegistration):
+    if op in ("RegisterAgent", "RegisterAgentV2") and not is_checked_registration(value):
         raise ValueError(f"{op} is signed only from registration(..., record=read_agent_record(owner, agent)): "
                          "a revoked agent is never registered again. Nothing was signed.")
 

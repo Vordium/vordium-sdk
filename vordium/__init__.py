@@ -61,7 +61,7 @@ from .operator import AgentBox, Operator, SessionSigner
 from .rollb import SigningPhase, SigningPaused, read_signing_phase, signing_phase
 from .names import InvalidAgentName, normalize_name, check_name, prepare_name, refusal_step, agent_display_name
 from .agent_ops import registration, rename, set_policy, clear_lock, submit_body, sign_owner_op, sign_agent_policy
-from .agent_ops import AgentWasRevoked, CheckedRegistration, record_read, was_revoked, read_agent_record
+from .agent_ops import AgentWasRevoked, is_checked_registration, record_read, was_revoked, read_agent_record
 from .policy import PolicyV1, policy_problems, loosens, policy_from_read, lock_since_from_read
 from .money import MoneyOpError, money_message, money_body, sign_money_op
 from .referral import register_trader_message, register_code_message, claim_earnings_message, sign_referral_message
@@ -111,7 +111,7 @@ __all__ = [
     "SigningPhase", "SigningPaused", "read_signing_phase", "signing_phase",
     "InvalidAgentName", "normalize_name", "check_name", "prepare_name", "refusal_step", "agent_display_name",
     "registration", "rename", "set_policy", "clear_lock", "submit_body", "sign_owner_op", "sign_agent_policy",
-    "AgentWasRevoked", "CheckedRegistration", "record_read", "was_revoked", "read_agent_record",
+    "AgentWasRevoked", "is_checked_registration", "record_read", "was_revoked", "read_agent_record",
     "PolicyV1", "policy_problems", "loosens", "policy_from_read", "lock_since_from_read",
     "MoneyOpError", "money_message", "money_body", "sign_money_op",
     "register_trader_message", "register_code_message", "claim_earnings_message", "sign_referral_message",

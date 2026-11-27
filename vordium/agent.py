@@ -124,8 +124,8 @@ class Agent:
         An agent on Vordium is a key that signs as a session key of its owner. The
         owner registers it with a name (``RegisterAgentV2``) and limits it with a
         policy (``SetAgentPolicyV1``) and per-market limits
-        (``SetAgentMarketLimit``); see :mod:`vordium.agent_ops` and
-        :func:`vordium.eip712.sign_agent_op`.
+        (``SetAgentMarketLimit``); see :func:`vordium.agent_ops.registration` (with the agent's record from
+        :func:`vordium.agent_ops.read_agent_record`) and :func:`vordium.agent_ops.sign_owner_op`.
         """
         raise NotImplementedError(
             "Agents are not registered on a contract. The owner registers an agent "

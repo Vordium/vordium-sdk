@@ -222,5 +222,5 @@ def test_signed_bodies():
     b2 = agent_ops.sign_owner_op(owner.key, op, value)
     assert list(b2) == ["op", "owner", "agent", "name", "nonce", "signature"] and b2["nonce"] == 9
     with pytest.raises(ValueError, match="name is missing"):
-        agent_ops.submit_body("RegisterAgentV2", agent_ops.CheckedRegistration({"owner": owner.address, "agent": agent, "mandate": "mm",
+        agent_ops.submit_body("RegisterAgentV2", agent_ops._stamp({"owner": owner.address, "agent": agent, "mandate": "mm",
                                                   "expiresMs": 1, "nonce": 7}), "0x" + "ab" * 65)

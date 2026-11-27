@@ -120,6 +120,12 @@ def sign_agent_op(private_key: str, primary_type: str, value: Dict[str, Any]) ->
         raise ValueError(
             f"{primary_type!r} is not an agent owner op ({', '.join(AGENT_OPS + ROLLB_AGENT_OPS)}); use sign_op"
         )
+    if primary_type in ("RegisterAgent", "RegisterAgentV2"):
+        from .agent_ops import is_checked_registration
+        if not is_checked_registration(value):
+            raise ValueError(f"{primary_type} is signed only from vordium.agent_ops.registration(..., "
+                             "record=read_agent_record(owner, agent)): a revoked agent is never registered again. "
+                             "Nothing was signed.")
     signed = Account.sign_message(
         _signable(primary_type, value), private_key=private_key
     )

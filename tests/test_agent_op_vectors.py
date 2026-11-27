@@ -17,7 +17,7 @@ from pathlib import Path
 from eth_account import Account
 from eth_account.messages import encode_typed_data
 
-from vordium import eip712
+from vordium import agent_ops, eip712
 from vordium import network as net
 
 VECTORS = Path(__file__).parent / "vectors" / "agent-ops-vectors-2c1c0679.json"
@@ -87,7 +87,10 @@ def test_signatures_are_the_published_65_bytes():
         for case in vec["cases"]:
             key = keys["agent" if "agent key" in case["signedBy"] else "owner"]
             for signer in (eip712.sign_agent_op, eip712.sign_op):
-                sig = signer(key, op, vec["message"])
+                msg = vec["message"]
+                if op in ("RegisterAgent", "RegisterAgentV2"):    # a registration is signed only in its checked form
+                    msg = agent_ops._stamp(msg)
+                sig = signer(key, op, msg)
                 assert (len(sig) - 2) // 2 == 65, f"{op} [{case['signedBy']}] via {signer.__name__}: {(len(sig) - 2) // 2} bytes"
                 assert _eq(sig, case["signature"]), f"{op} [{case['signedBy']}] via {signer.__name__}: signature bytes"
                 assert int(sig[-2:], 16) in (27, 28), f"{op}: v must be 27/28"

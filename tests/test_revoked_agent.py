@@ -91,3 +91,20 @@ def test_a_hand_built_registration_is_never_signed():
     op, checked = reg(LIVE)
     body = submit_body(op, checked, "0x" + "ab" * 65)
     assert body["op"] == "RegisterAgentV2" and body["agent"].lower() == AGENT
+
+
+def test_a_checked_registration_cannot_be_changed_or_forged():
+    from vordium import eip712
+    op, v = reg(LIVE)
+    for change in (lambda: v.__setitem__("agent", "0x" + "b" * 40), lambda: v.update(agent="x"), lambda: v.pop("agent"),
+                   lambda: v.setdefault("x", 1), lambda: v.clear(), lambda: v.__delitem__("agent"), lambda: v.popitem()):
+        with pytest.raises(TypeError, match="cannot be changed"):
+            change()
+    assert v["agent"] == AGENT
+    forged = agent_ops.CheckedRegistration(dict(v))                 # built without registration(): not checked
+    assert not agent_ops.is_checked_registration(forged)
+    with pytest.raises(ValueError, match="signed only from"):
+        eip712.sign_agent_op("0x" + "11" * 32, op, forged)
+    with pytest.raises(ValueError, match="signed only from"):
+        eip712.sign_op("0x" + "11" * 32, op, dict(v))
+    assert eip712.sign_agent_op("0x" + "11" * 32, op, v).startswith("0x")

@@ -125,7 +125,9 @@ def test_a_checksummed_owner_and_agent_give_the_vector_body(op):
     from eth_utils import to_checksum_address
     o = OPS[op]
     built = _build(op)[1]          # a registration keeps its checked form (only those are signed)
-    value = type(built)({**built, "owner": to_checksum_address(o["fields"]["owner"]), "agent": to_checksum_address(o["fields"]["agent"])})
+    value = {**built, "owner": to_checksum_address(o["fields"]["owner"]), "agent": to_checksum_address(o["fields"]["agent"])}
+    if agent_ops.is_checked_registration(built):
+        value = agent_ops._stamp(value)
     assert canon(agent_ops.submit_body(op, value, o["submit"]["body"]["signature"])) == canon(o["submit"]["body"])
 
 
