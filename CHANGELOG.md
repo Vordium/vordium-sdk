@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.8.0
+- The signing-format switch is read from the network's release list by its id, `named-agents` (`activation_id` with
+  `activation_height`, or an `activations[]` row with `id`), and by the earlier key while a list carries it. Both forms at
+  the same height agree; two different heights, or an id without a valid height, sign nothing. New `vordium.rollb.ROLLB_ID`.
+- On the main network (named `mainnet`, or chain id 101101), a release list that names no switch signs nothing:
+  `read_signing_phase()` answers `unknown` with "the release list does not name the signing-format switch", never the
+  legacy format. `signing_phase()` takes the keyword `require_activation=True` for that rule; it defaults to False for
+  direct callers, and other networks read "not scheduled" as the legacy format.
+- Refusal reasons name the switch in words, never a setting key.
+- Deposits on the main network and the test network use only the bridge vaults in use there (module
+  `vordium.live_vaults`): a vault the read marks
+  retired, or lists in its `retired` list, is never chosen; the lowest open vault id comes first, else the lowest id. A
+  vault read whose `retired` list is not in the published shape refuses.
+- New in `vordium.bridge_v4`: `pick_deposit_vault()`, `vaults_in_use()`, `vault_in_use()`, `read_vaults(..., in_use=)`,
+  and the `Vault.direct_open` / `Vault.cctp_open` fields (with defaults).
+- `deposit_gate()`'s closed text (`bridge_v4.LINE_BRIDGE_CLOSED`) reads "Deposits are closed."
+- The package description, the README and the command line's banner and help read "The Layer 1 for Autonomous Finance."
+- The source package carries every test vector its tests read (the release-record vectors included).
+
 ## 1.7.0
 - When the answer to a write is lost (a timeout, a dropped connection, a gateway error, or a resent copy answered with
   the nonce code), its outcome is read from the node the write was sent to, never from an explorer: committed state

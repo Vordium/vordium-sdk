@@ -35,7 +35,6 @@ from . import release_record
 from .agent import Agent
 from .wallet import Wallet, KeyFileError
 from .chain import Chain
-from .apikey import ApiKey, ApiKeyError, GatewayError, RateLimited, InvalidApiKey, NotAllowed
 from .dex import Vordex
 
 # Agent operator extension: session-key trading bounded by on-chain caps.
@@ -92,12 +91,10 @@ from .units import OrderValueError, SpecsUnavailable, NO_RULES
 from . import builder
 from .builder import BuilderOps, BuilderError, BuilderNotActive, ReferralLevel, referral_level
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 __author__ = "Vordium"
 __all__ = [
     "Agent", "Wallet", "KeyFileError", "Chain", "Vordex",
-    # keyed reads (optional API key)
-    "ApiKey", "ApiKeyError", "GatewayError", "RateLimited", "InvalidApiKey", "NotAllowed",
     # network discovery
     "Network", "NetworkResolutionError", "resolve_network", "get_network",
     "set_network", "reset_network", "use_network", "api_base", "NETWORKS",

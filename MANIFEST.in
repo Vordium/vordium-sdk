@@ -1,3 +1,4 @@
 # Ship what the sdist's tests need: the shared fixture and the published vectors.
 include tests/conftest.py
 include tests/vectors/*.json
+recursive-include tests/vectors *.json *.asc SHA256SUMS
