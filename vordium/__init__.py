@@ -92,7 +92,7 @@ from .units import OrderValueError, SpecsUnavailable, NO_RULES
 from . import builder
 from .builder import BuilderOps, BuilderError, BuilderNotActive, ReferralLevel, referral_level
 
-__version__ = "1.8.0"
+__version__ = "2.0.0"
 __author__ = "Vordium"
 __all__ = [
     "Agent", "Wallet", "KeyFileError", "Chain", "Vordex",

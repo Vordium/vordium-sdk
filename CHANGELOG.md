@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (unreleased)
+## 2.0.0
 This release changes how agent registrations are built (breaking).
 
 Code that builds a registration with 1.x needs one change: read the agent's record first and pass it.
