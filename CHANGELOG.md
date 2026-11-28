@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 (unreleased)
+This release changes how agent registrations are built (breaking).
+
+Code that builds a registration with 1.x needs one change: read the agent's record first and pass it.
+```python
+from vordium import read_agent_record, registration, AgentWasRevoked
+
+record = read_agent_record(owner, agent)          # read right before signing
+try:
+    op, value = registration(owner, agent, mandate, expires_ms, nonce, phase, name=name, record=record)
+except AgentWasRevoked:
+    ...                                           # make a new agent key; a revoked agent is never added again
+```
+- A call without `record=` raises `ValueError` ("needs the agent's record").
+- A registration value built by hand is not signed: sign only the value `registration()` returns, and do not
+  change it (it is read-only; a copy is a plain dict and is not signed).
+
+Changes:
 - `registration()` needs the agent's record read right before signing: `record=read_agent_record(owner, agent)`
   (new). An agent that was ever revoked raises `AgentWasRevoked`: a revoked agent is never registered again; make a new
   key for a new agent. A live agent may be registered again; an answer that is not an agent read signs nothing.
